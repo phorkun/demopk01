@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>កម្មវិធីចាប់ឆ្នោតហៅឈ្មោះសិស្ស</title>
+    <!-- ច្រកចូល Font ខ្មែរ -->
+    <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;700&display=swap" rel="stylesheet">
+    <!-- បណ្ណាល័យសម្រាប់ធ្វើ Confetti -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    
+    <style>
+        :root {
+            --primary-color: #2563eb;
+            --secondary-color: #3b82f6;
+            --bg-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        body {
+            font-family: 'Kantumruy Pro', sans-serif;
+            background: var(--bg-gradient);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 2rem;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            width: 100%;
+            max-width: 600px;
+            text-align: center;
+        }
+
+        h1 {
+            color: #1e293b;
+            margin-bottom: 1.5rem;
+            font-weight: 700;
+        }
+
+        textarea {
+            width: 100%;
+            height: 200px;
+            padding: 15px;
+            border: 2px solid #e2e8f0;
+            border-radius: 12px;
+            font-size: 16px;
+            font-family: 'Kantumruy Pro', sans-serif;
+            resize: none;
+            box-sizing: border-box;
+            transition: border-color 0.3s;
+            margin-bottom: 1.5rem;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+        }
+
+        .btn-pick {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 20px;
+            font-weight: 700;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s transform 0.1s;
+            box-shadow: 0 4px 15px rgba(37, 99, 235, 0.4);
+            width: 100%;
+        }
+
+        .btn-pick:hover {
+            background-color: var(--secondary-color);
+            transform: translateY(-2px);
+        }
+
+        .btn-pick:active {
+            transform: translateY(1px);
+        }
+
+        /* Modal សម្រាប់បង្ហាញលទ្ធផល */
+        #resultOverlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            z-index: 1000;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: white;
+        }
+
+        .display-name {
+            font-size: 80px;
+            font-weight: 800;
+            margin: 20px;
+            text-shadow: 0 0 20px rgba(255, 255, 255, 0.5);
+            animation: pulse 0.1s infinite;
+        }
+
+        .winner-name {
+            font-size: 100px;
+            color: #fbbf24;
+            text-shadow: 0 0 30px rgba(251, 191, 36, 0.6);
+            animation: winnerScale 0.5s ease-out forwards;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+
+        @keyframes winnerScale {
+            0% { transform: scale(0); opacity: 0; }
+            80% { transform: scale(1.2); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .close-btn {
+            margin-top: 30px;
+            background: white;
+            color: black;
+            border: none;
+            padding: 10px 25px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>🎲 ចាប់ឆ្នោតហៅឈ្មោះសិស្ស</h1>
+        <textarea id="nameInput" placeholder="សូមបញ្ចូលឈ្មោះសិស្សនៅទីនេះ (ឈ្មោះមួយបន្ទាត់)&#10;សុខា&#10;នារី&#10;វាសនា..."></textarea>
+        <button class="btn-pick" onclick="startPicking()">ចាប់ឆ្នោតឥឡូវនេះ</button>
+    </div>
+
+    <!-- កន្លែងបង្ហាញចលនារត់ឈ្មោះ -->
+    <div id="resultOverlay">
+        <div id="runningName" class="display-name">...</div>
+        <button id="closeBtn" class="close-btn" style="display:none;" onclick="closeOverlay()">បិទ</button>
+    </div>
+
+    <script>
+        function startPicking() {
+            const input = document.getElementById('nameInput').value;
+            const names = input.split('\n').map(name => name.trim()).filter(name => name !== "");
+
+            if (names.length === 0) {
+                alert("សូមបញ្ចូលឈ្មោះសិស្សយ៉ាងតិចម្នាក់!");
+                return;
+            }
+
+            const overlay = document.getElementById('resultOverlay');
+            const display = document.getElementById('runningName');
+            const closeBtn = document.getElementById('closeBtn');
+
+            overlay.style.display = 'flex';
+            display.classList.remove('winner-name');
+            display.classList.add('display-name');
+            closeBtn.style.display = 'none';
+
+            let startTime = Date.now();
+            let duration = 3000; // 3 វិនាទី
+
+            const timer = setInterval(() => {
+                const randomIndex = Math.floor(Math.random() * names.length);
+                display.innerText = names[randomIndex];
+
+                if (Date.now() - startTime >= duration) {
+                    clearInterval(timer);
+                    const finalWinner = names[Math.floor(Math.random() * names.length)];
+                    display.innerText = "🏆 " + finalWinner + " 🏆";
+                    display.classList.remove('display-name');
+                    display.classList.add('winner-name');
+                    
+                    // បាញ់ក្រដាសពណ៌ (Confetti)
+                    fireConfetti();
+                    
+                    closeBtn.style.display = 'block';
+                }
+            }, 50); // រត់ប្តូរឈ្មោះរៀងរាល់ 50ms
+        }
+
+        function fireConfetti() {
+            var duration = 3 * 1000;
+            var end = Date.now() + duration;
+
+            (function frame() {
+                confetti({
+                    particleCount: 7,
+                    angle: 60,
+                    spread: 55,
+                    origin: { x: 0 },
+                    colors: ['#2563eb', '#fbbf24', '#ef4444']
+                });
+                confetti({
+                    particleCount: 7,
+                    angle: 120,
+                    spread: 55,
+                    origin: { x: 1 },
+                    colors: ['#2563eb', '#fbbf24', '#ef4444']
+                });
+
+                if (Date.now() < end) {
+                    requestAnimationFrame(frame);
+                }
+            }());
+        }
+
+        function closeOverlay() {
+            document.getElementById('resultOverlay').style.display = 'none';
+        }
+    </script>
+</body>
+</html>
